@@ -13,7 +13,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { Logo } from './Logo';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 
 export default function AuthForm({
   mode,
@@ -24,6 +24,7 @@ export default function AuthForm({
   onSubmit: (email: string, password: string) => Promise<void>;
   onSwitch: () => void;
 }) {
+  const { colors, isDark } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -123,10 +124,10 @@ export default function AuthForm({
 
   return (
     <KeyboardAvoidingView
-      style={styles.screen}
+      style={[styles.screen, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -135,15 +136,20 @@ export default function AuthForm({
       >
         <View style={styles.header}>
           <Logo size={40} />
-          <Text style={styles.brand}>FocusFlow</Text>
+          <Text style={[styles.brand, { color: colors.textPrimary }]}>FocusFlow</Text>
         </View>
 
-        <Text style={styles.title}>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>
           {isSignup ? 'Create your account' : 'Welcome back'}
         </Text>
 
         <View style={styles.form}>
-          <View style={styles.inputWrapper}>
+          <View
+            style={[
+              styles.inputWrapper,
+              { borderColor: colors.border, backgroundColor: colors.surface },
+            ]}
+          >
             <Ionicons
               name="mail-outline"
               size={20}
@@ -161,11 +167,16 @@ export default function AuthForm({
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
-              style={styles.input}
+              style={[styles.input, { color: colors.textPrimary }]}
             />
           </View>
 
-          <View style={styles.inputWrapper}>
+          <View
+            style={[
+              styles.inputWrapper,
+              { borderColor: colors.border, backgroundColor: colors.surface },
+            ]}
+          >
             <Ionicons
               name="lock-closed-outline"
               size={20}
@@ -182,7 +193,7 @@ export default function AuthForm({
               placeholderTextColor={colors.textMuted}
               secureTextEntry={!passwordVisible}
               autoComplete={isSignup ? 'new-password' : 'password'}
-              style={styles.input}
+              style={[styles.input, { color: colors.textPrimary }]}
             />
 
             <Pressable
@@ -207,12 +218,13 @@ export default function AuthForm({
           </View>
 
           {errorMessage ? (
-            <Text style={styles.error}>{errorMessage}</Text>
+            <Text style={[styles.error, { color: colors.error }]}>{errorMessage}</Text>
           ) : null}
 
           <Pressable
             style={({ pressed }) => [
               styles.submitButton,
+              { backgroundColor: colors.primary },
               pressed && styles.pressed,
               loading && styles.disabled,
             ]}
@@ -220,7 +232,7 @@ export default function AuthForm({
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color={colors.surface} />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.submitText}>
                 {isSignup ? 'Create account' : 'Login'}
@@ -234,11 +246,11 @@ export default function AuthForm({
           hitSlop={8}
           disabled={loading}
         >
-          <Text style={styles.switchText}>
+          <Text style={[styles.switchText, { color: colors.textSecondary }]}>
             {isSignup
               ? 'Already have an account? '
-              : 'Don\'t have an account? '}
-            <Text style={styles.switchAction}>
+              : "Don't have an account? "}
+            <Text style={[styles.switchAction, { color: colors.primary }]}>
               {isSignup ? 'Login' : 'Sign Up'}
             </Text>
           </Text>
@@ -251,7 +263,6 @@ export default function AuthForm({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   scrollContent: {
     flexGrow: 1,
@@ -263,13 +274,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   brand: {
-    color: colors.textPrimary,
     fontSize: 20,
     fontWeight: '700',
     marginTop: 3,
   },
   title: {
-    color: colors.textPrimary,
     fontSize: 20,
     fontWeight: '700',
     marginTop: 18,
@@ -281,15 +290,13 @@ const styles = StyleSheet.create({
   },
   inputWrapper: {
     alignItems: 'center',
-    borderColor: colors.border,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     height: 49,
     paddingHorizontal: 14,
   },
   input: {
-    color: colors.textPrimary,
     flex: 1,
     fontSize: 14,
     marginLeft: 11,
@@ -301,14 +308,13 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     alignItems: 'center',
-    backgroundColor: colors.primary,
     borderRadius: 28,
     height: 50,
     justifyContent: 'center',
     marginTop: 1,
   },
   submitText: {
-    color: colors.surface,
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -316,17 +322,14 @@ const styles = StyleSheet.create({
     opacity: 0.78,
   },
   switchText: {
-    color: colors.textSecondary,
     fontSize: 12,
     marginTop: 18,
     textAlign: 'center',
   },
   switchAction: {
-    color: colors.primary,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   error: {
-    color: colors.error,
     fontSize: 13,
     lineHeight: 18,
   },

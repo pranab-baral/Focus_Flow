@@ -1,400 +1,642 @@
+import { useState } from 'react';
 import {
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 
+import { Button, Card } from '../../../components/ui';
+import { useTheme } from '../../../theme/ThemeContext';
+import { radius, spacing, typography } from '../../../theme/tokens';
 import { FocusTrack } from '../../music/types';
-import { colors } from '../../../theme/colors';
+import { FocusMode, FocusSessionRecord, SessionOutcome } from '../../timer/types';
+
+const FOCUS_PRESETS = [15, 25, 45, 60];
+const BREAK_PRESETS = [5, 10, 15, 20];
+
+const MODE_TABS: { value: FocusMode; label: string }[] = [
+  { value: 'focus', label: 'Focus' },
+  { value: 'shortBreak', label: 'Short break' },
+  { value: 'longBreak', label: 'Long break' },
+];
 
 export default function FocusScreen({
-  email,
-  onLogout,
+  mode,
   formattedTime,
   durationMinutes,
   progress,
   timerRunning,
   remainingSeconds,
+  activeTaskId,
+  activeTaskTitle,
+  onClearActiveTask,
+  todayFocusMinutes,
+  weeklyFocusMinutes,
+  focusStreakDays,
+  sessions,
+  pendingOutcomeSessionId,
   tracks,
   selectedTrack,
   playback,
+  onSwitchMode,
   onToggleTimer,
   onResetTimer,
   onAdjustDuration,
   onToggleTrack,
+  onOpenAudioTab,
+  onSubmitOutcome,
+  onDismissOutcome,
 }: {
-  email: string;
-  onLogout: () => void;
+  mode: FocusMode;
   formattedTime: string;
   durationMinutes: number;
   progress: number;
   timerRunning: boolean;
   remainingSeconds: number;
+  activeTaskId: string | null;
+  activeTaskTitle?: string;
+  onClearActiveTask: () => void;
+  todayFocusMinutes: number;
+  weeklyFocusMinutes: number;
+  focusStreakDays: number;
+  sessions: FocusSessionRecord[];
+  pendingOutcomeSessionId: string | null;
   tracks: FocusTrack[];
   selectedTrack: number | null;
   playback: { playing: boolean };
+  onSwitchMode: (mode: FocusMode) => void;
   onToggleTimer: () => void;
   onResetTimer: () => void;
   onAdjustDuration: (change: number) => void;
   onToggleTrack: (index: number) => void;
+  onOpenAudioTab: () => void;
+  onSubmitOutcome: (
+    sessionId: string,
+    outcome: SessionOutcome,
+    taskId?: string | null,
+    taskTitle?: string | null,
+    note?: string,
+  ) => void;
+  onDismissOutcome: () => void;
 }) {
-  const ringRadius = 106;
+  const { colors } = useTheme();
+  const [outcomeNote, setOutcomeNote] = useState('');
+  const ringRadius = 104;
   const ringCircumference = 2 * Math.PI * ringRadius;
+  const presets = mode === 'focus' ? FOCUS_PRESETS : BREAK_PRESETS;
+  const recommendedTrackIndex = mode === 'focus' ? 1 : 0; // Beta waves for focus, Alpha for breaks
+
+  const handlePickOutcome = (outcome: SessionOutcome) => {
+    if (!pendingOutcomeSessionId) return;
+    onSubmitOutcome(
+      pendingOutcomeSessionId,
+      outcome,
+      activeTaskId,
+      activeTaskTitle ?? null,
+      outcomeNote.trim() || undefined,
+    );
+    setOutcomeNote('');
+  };
 
   return (
     <ScrollView
+      style={[styles.screen, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
-        <Text style={styles.heading}>Focus session</Text>
+        <View>
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>POMODORO & DEEP WORK</Text>
+          <Text style={[styles.heading, { color: colors.textPrimary }]}>Focus session</Text>
+        </View>
 
-        <Pressable
-          onPress={onLogout}
-          style={styles.logout}
-          accessibilityRole="button"
-          accessibilityLabel={`Sign out ${email}`}
+        <View
+          style={[
+            styles.statusBadge,
+            {
+              backgroundColor: timerRunning ? colors.primaryLight : colors.surfaceElevated,
+            },
+          ]}
         >
-          <Ionicons
-            name="log-out-outline"
-            size={22}
-            color={colors.textSecondary}
-          />
-        </Pressable>
+          <Text
+            style={[
+              styles.statusText,
+              { color: timerRunning ? colors.primary : colors.textSecondary },
+            ]}
+          >
+            {timerRunning ? 'Active' : remainingSeconds === 0 ? 'Complete' : 'Ready'}
+          </Text>
+        </View>
       </View>
 
-      <Text style={styles.focusLabel}>Focus</Text>
+      {/* Mode Switcher */}
+      <View style={[styles.modeRow, { backgroundColor: colors.surfaceElevated }]}>
+        {MODE_TABS.map((tab) => {
+          const active = mode === tab.value;
+          return (
+            <Pressable
+              key={tab.value}
+              onPress={() => onSwitchMode(tab.value)}
+              style={[
+                styles.modeTab,
+                active && { backgroundColor: colors.surface },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.modeTabText,
+                  { color: active ? colors.primary : colors.textSecondary },
+                ]}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {activeTaskTitle ? (
+        <View
+          style={[
+            styles.activeTaskPill,
+            { backgroundColor: colors.primaryLight, borderColor: colors.border },
+          ]}
+        >
+          <Ionicons name="checkmark-circle-outline" size={16} color={colors.primary} />
+          <Text style={[styles.activeTaskText, { color: colors.textPrimary }]} numberOfLines={1}>
+            Working on: {activeTaskTitle}
+          </Text>
+          <Pressable onPress={onClearActiveTask} hitSlop={8}>
+            <Ionicons name="close" size={16} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+      ) : null}
 
       <View style={styles.timerWrap}>
-        <Svg width={232} height={232} viewBox="0 0 232 232">
+        <Svg width={228} height={228} viewBox="0 0 228 228">
           <Circle
-            cx="116"
-            cy="116"
+            cx="114"
+            cy="114"
             r={ringRadius}
             fill="none"
             stroke={colors.border}
-            strokeWidth="8"
+            strokeWidth="9"
           />
-
           <Circle
-            cx="116"
-            cy="116"
+            cx="114"
+            cy="114"
             r={ringRadius}
             fill="none"
-            stroke={colors.primary}
-            strokeWidth="8"
+            stroke={mode === 'focus' ? colors.primary : colors.success}
+            strokeWidth="9"
             strokeLinecap="round"
             strokeDasharray={ringCircumference}
             strokeDashoffset={ringCircumference * (1 - progress)}
-            transform="rotate(-90 116 116)"
+            transform="rotate(-90 114 114)"
           />
         </Svg>
 
-        <Text style={styles.time}>{formattedTime}</Text>
+        <View style={styles.timeOverlay}>
+          <Text style={[styles.time, { color: colors.textPrimary }]}>{formattedTime}</Text>
+          <Text style={[styles.timeSub, { color: colors.textMuted }]}>
+            {durationMinutes} min {mode === 'focus' ? 'focus' : 'break'}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.timerActions}>
         <Pressable
-          style={styles.primaryAction}
+          style={({ pressed }) => [
+            styles.primaryAction,
+            { backgroundColor: mode === 'focus' ? colors.primary : colors.success },
+            pressed && styles.pressed,
+          ]}
           onPress={onToggleTimer}
           accessibilityRole="button"
         >
-          <Ionicons
-            name={timerRunning ? 'pause' : 'play'}
-            size={16}
-            color={colors.surface}
-          />
-
+          <Ionicons name={timerRunning ? 'pause' : 'play'} size={17} color="#FFFFFF" />
           <Text style={styles.primaryActionText}>
-            {timerRunning
-              ? 'Pause'
-              : remainingSeconds === 0
-                ? 'Start again'
-                : 'Start'}
+            {timerRunning ? 'Pause' : remainingSeconds === 0 ? 'Start again' : 'Start'}
           </Text>
         </Pressable>
 
         <Pressable
-          style={styles.secondaryAction}
+          style={({ pressed }) => [
+            styles.secondaryAction,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            pressed && styles.pressed,
+          ]}
           onPress={onResetTimer}
           accessibilityRole="button"
           accessibilityLabel="Reset timer"
         >
-          <Ionicons
-            name="refresh"
-            size={16}
-            color={colors.textSecondary}
-          />
-          <Text style={styles.secondaryActionText}>Reset</Text>
+          <Ionicons name="refresh" size={16} color={colors.textSecondary} />
+          <Text style={[styles.secondaryActionText, { color: colors.textSecondary }]}>
+            Reset
+          </Text>
         </Pressable>
       </View>
 
-      <View style={styles.durationControls}>
-        <Text style={styles.durationLabel}>SESSION LENGTH</Text>
+      {/* Presets & Stepper */}
+      <Card style={styles.durationCard}>
+        <View style={styles.presetRow}>
+          {presets.map((mins) => {
+            const active = durationMinutes === mins;
+            return (
+              <Pressable
+                key={mins}
+                onPress={() => onAdjustDuration(mins - durationMinutes)}
+                style={[
+                  styles.presetChip,
+                  { backgroundColor: active ? colors.primary : colors.surfaceElevated },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.presetText,
+                    { color: active ? '#FFFFFF' : colors.textSecondary },
+                  ]}
+                >
+                  {mins}m
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <View style={styles.durationStepper}>
           <Pressable
-            style={styles.stepButton}
+            style={[styles.stepButton, { backgroundColor: colors.surfaceElevated }]}
             onPress={() => onAdjustDuration(-5)}
-            disabled={durationMinutes <= 5}
-            accessibilityRole="button"
-            accessibilityLabel="Decrease session by 5 minutes"
           >
-            <Ionicons
-              name="remove"
-              size={19}
-              color={
-                durationMinutes <= 5
-                  ? colors.textMuted
-                  : colors.primary
-              }
-            />
+            <Ionicons name="remove" size={18} color={colors.primary} />
           </Pressable>
 
-          <Text style={styles.durationValue}>
+          <Text style={[styles.durationValue, { color: colors.textPrimary }]}>
             {durationMinutes} min
           </Text>
 
           <Pressable
-            style={styles.stepButton}
+            style={[styles.stepButton, { backgroundColor: colors.surfaceElevated }]}
             onPress={() => onAdjustDuration(5)}
-            disabled={durationMinutes >= 120}
-            accessibilityRole="button"
-            accessibilityLabel="Increase session by 5 minutes"
           >
-            <Ionicons
-              name="add"
-              size={19}
-              color={
-                durationMinutes >= 120
-                  ? colors.textMuted
-                  : colors.primary
-              }
-            />
+            <Ionicons name="add" size={18} color={colors.primary} />
           </Pressable>
         </View>
-      </View>
+      </Card>
 
+      {/* Focus Stats */}
+      <Card style={styles.statsCard}>
+        <View style={styles.statCol}>
+          <Text style={[styles.statVal, { color: colors.textPrimary }]}>{todayFocusMinutes}m</Text>
+          <Text style={[styles.statLbl, { color: colors.textSecondary }]}>Today</Text>
+        </View>
+        <View style={[styles.statDiv, { backgroundColor: colors.divider }]} />
+        <View style={styles.statCol}>
+          <Text style={[styles.statVal, { color: colors.textPrimary }]}>{weeklyFocusMinutes}m</Text>
+          <Text style={[styles.statLbl, { color: colors.textSecondary }]}>This week</Text>
+        </View>
+        <View style={[styles.statDiv, { backgroundColor: colors.divider }]} />
+        <View style={styles.statCol}>
+          <Text style={[styles.statVal, { color: colors.primary }]}>{focusStreakDays}d</Text>
+          <Text style={[styles.statLbl, { color: colors.textSecondary }]}>Streak</Text>
+        </View>
+      </Card>
+
+      {/* Recommended Soundscape */}
       <View style={styles.musicHeader}>
-        <Text style={styles.section}>Choose your sound</Text>
-
-        {selectedTrack !== null && playback.playing ? (
-          <Text style={styles.playingLabel}>NOW PLAYING</Text>
-        ) : null}
+        <Text style={[styles.section, { color: colors.textPrimary }]}>Recommended sound</Text>
+        <Pressable onPress={onOpenAudioTab} hitSlop={8}>
+          <Text style={[styles.seeAll, { color: colors.primary }]}>Open library</Text>
+        </Pressable>
       </View>
 
-      {tracks.map((track, index) => {
-        const isSelected = selectedTrack === index;
-        const isPlaying = isSelected && playback.playing;
+      <Card padded={false}>
+        {tracks.slice(0, 4).map((track, index) => {
+          const isSelected = selectedTrack === index;
+          const isPlaying = isSelected && playback.playing;
+          const isRecommended = index === recommendedTrackIndex;
+          const isLast = index === Math.min(tracks.length, 4) - 1;
 
-        return (
-          <View
-            style={[styles.row, isSelected && styles.selectedRow]}
-            key={track.fileName}
-          >
-            <Image
-              source={require('../../../../assets/Background.jpg')}
-              style={styles.trackImage}
+          return (
+            <Pressable
+              key={track.id}
+              onPress={() => onToggleTrack(index)}
+              style={[
+                styles.row,
+                isSelected && { backgroundColor: colors.primaryTint },
+                !isLast && { borderBottomWidth: 1, borderBottomColor: colors.divider },
+              ]}
+            >
+              <Image
+                source={require('../../../../assets/Background.jpg')}
+                style={styles.trackImage}
+              />
+
+              <View style={styles.copy}>
+                <View style={styles.titleRow}>
+                  <Text style={[styles.title, { color: colors.textPrimary }]}>{track.title}</Text>
+                  {isRecommended ? (
+                    <Text style={[styles.recBadge, { color: colors.primary, backgroundColor: colors.primaryLight }]}>
+                      Suggested
+                    </Text>
+                  ) : null}
+                </View>
+                <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {track.description}
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.play,
+                  {
+                    borderColor: colors.primary,
+                    backgroundColor: isPlaying ? colors.primary : 'transparent',
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={isPlaying ? 'pause' : 'play'}
+                  size={15}
+                  color={isPlaying ? '#FFFFFF' : colors.primary}
+                />
+              </View>
+            </Pressable>
+          );
+        })}
+      </Card>
+
+      {/* Recent Session History */}
+      {sessions.length > 0 ? (
+        <View style={styles.historySection}>
+          <Text style={[styles.section, { color: colors.textPrimary }]}>Recent sessions</Text>
+          <Card padded={false}>
+            {sessions.slice(0, 4).map((s, idx) => (
+              <View
+                key={s.id}
+                style={[
+                  styles.historyRow,
+                  idx < Math.min(sessions.length, 4) - 1 && {
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.divider,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={s.mode === 'focus' ? 'timer-outline' : 'cafe-outline'}
+                  size={18}
+                  color={colors.primary}
+                />
+                <View style={styles.historyCopy}>
+                  <Text style={[styles.historyTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                    {s.taskTitle ? s.taskTitle : s.mode === 'focus' ? 'Focus session' : 'Break'}
+                  </Text>
+                  <Text style={[styles.historyMeta, { color: colors.textSecondary }]}>
+                    {s.durationMinutes}m · {s.outcome.replace('_', ' ')}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </Card>
+        </View>
+      ) : null}
+
+      {/* Session Outcome Modal */}
+      <Modal
+        visible={pendingOutcomeSessionId !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={onDismissOutcome}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+              Session complete
+            </Text>
+            <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
+              How did this {durationMinutes}-minute session go?
+            </Text>
+
+            <TextInput
+              value={outcomeNote}
+              onChangeText={setOutcomeNote}
+              placeholder="Optional quick reflection..."
+              placeholderTextColor={colors.textMuted}
+              style={[
+                styles.noteInput,
+                { borderColor: colors.border, backgroundColor: colors.background, color: colors.textPrimary },
+              ]}
             />
 
-            <View style={styles.copy}>
-              <Text style={styles.title}>{track.title}</Text>
-
-              <Text style={styles.meta}>
-                {track.description}
-              </Text>
-            </View>
-
-            <Pressable
-              style={styles.play}
-              onPress={() => onToggleTrack(index)}
-              accessibilityRole="button"
-              accessibilityLabel={`${isPlaying ? 'Pause' : 'Play'} ${track.title}`}
-            >
-              <Ionicons
-                name={isPlaying ? 'pause' : 'play'}
-                size={16}
-                color={colors.primary}
+            <View style={styles.outcomeButtons}>
+              <Button
+                label="Completed"
+                onPress={() => handlePickOutcome('completed')}
               />
-            </Pressable>
+              <Button
+                label="Need more time"
+                variant="secondary"
+                onPress={() => handlePickOutcome('more_time')}
+              />
+              <Button
+                label="Interrupted"
+                variant="ghost"
+                onPress={() => handlePickOutcome('interrupted')}
+              />
+            </View>
           </View>
-        );
-      })}
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 24,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
+    gap: spacing.md,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  heading: {
-    color: colors.textPrimary,
-    fontSize: 21,
-    fontWeight: '700',
+  eyebrow: { ...typography.eyebrow },
+  heading: { ...typography.h1 },
+  statusBadge: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: radius.full,
   },
-  logout: {
-    width: 40,
-    height: 40,
+  statusText: { ...typography.caption, fontWeight: '700' },
+  modeRow: {
+    flexDirection: 'row',
+    borderRadius: radius.md,
+    padding: 4,
+    gap: 4,
+  },
+  modeTab: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: radius.sm,
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  focusLabel: {
-    color: colors.primary,
-    fontSize: 13,
-    textAlign: 'center',
-    marginTop: 12,
-    marginBottom: 12,
+  modeTabText: { ...typography.caption, fontWeight: '700' },
+  activeTaskPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
+  activeTaskText: { ...typography.caption, fontWeight: '600', flex: 1 },
   timerWrap: {
-    width: 232,
-    height: 232,
+    width: 228,
+    height: 228,
     alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  time: {
-    position: 'absolute',
-    color: colors.textPrimary,
-    fontSize: 46,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
-  },
-  timerActions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 12,
-    marginTop: 14,
-  },
+  timeOverlay: { position: 'absolute', alignItems: 'center' },
+  time: { fontSize: 44, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  timeSub: { ...typography.caption, marginTop: 2 },
+  timerActions: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
   primaryAction: {
-    width: 112,
-    height: 42,
-    borderRadius: 22,
-    backgroundColor: colors.primary,
+    minWidth: 132,
+    height: 46,
+    borderRadius: radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.xs,
+    paddingHorizontal: spacing.lg,
   },
-  primaryActionText: {
-    color: colors.surface,
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  primaryActionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   secondaryAction: {
-    width: 96,
-    height: 42,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
+    minWidth: 100,
+    height: 46,
+    borderRadius: radius.full,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
+    gap: 6,
+    paddingHorizontal: spacing.md,
   },
-  secondaryActionText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  durationControls: {
+  secondaryActionText: { fontSize: 14, fontWeight: '600' },
+  pressed: { opacity: 0.84 },
+  durationCard: { gap: spacing.sm },
+  presetRow: { flexDirection: 'row', gap: spacing.xs },
+  presetChip: {
+    flex: 1,
+    height: 36,
+    borderRadius: radius.sm,
     alignItems: 'center',
-    marginTop: 15,
+    justifyContent: 'center',
   },
-  durationLabel: {
-    color: colors.textMuted,
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-  },
+  presetText: { ...typography.caption, fontWeight: '700' },
   durationStepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    marginTop: 4,
+    justifyContent: 'center',
+    gap: spacing.md,
   },
   stepButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.surface,
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   durationValue: {
-    minWidth: 56,
+    minWidth: 68,
     textAlign: 'center',
-    color: colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
+  statsCard: { flexDirection: 'row', alignItems: 'center' },
+  statCol: { flex: 1, alignItems: 'center' },
+  statDiv: { width: 1, height: 26 },
+  statVal: { ...typography.h2, fontVariant: ['tabular-nums'] },
+  statLbl: { ...typography.caption },
   musicHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 18,
-    marginBottom: 9,
+    marginTop: spacing.xs,
   },
-  section: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  playingLabel: {
-    color: colors.primary,
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-  },
+  section: { ...typography.h2 },
+  seeAll: { ...typography.caption, fontWeight: '700' },
   row: {
-    minHeight: 58,
+    minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
-    paddingHorizontal: 5,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
-  selectedRow: {
-    backgroundColor: colors.primaryTint,
+  trackImage: { width: 44, height: 44, borderRadius: radius.sm },
+  copy: { flex: 1, marginLeft: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  title: { ...typography.bodyStrong },
+  recBadge: {
+    ...typography.micro,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
   },
-  trackImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 7,
-  },
-  copy: {
-    flex: 1,
-    marginLeft: 11,
-  },
-  title: {
-    color: colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  meta: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    marginTop: 4,
-  },
+  meta: { ...typography.caption, marginTop: 2 },
   play: {
     width: 34,
     height: 34,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: 17,
+    borderWidth: 1.5,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  historySection: { gap: spacing.xs },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.sm,
+    gap: spacing.sm,
+  },
+  historyCopy: { flex: 1 },
+  historyTitle: { ...typography.bodyStrong },
+  historyMeta: { ...typography.caption },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(11, 19, 32, 0.55)',
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  modalCard: {
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  modalTitle: { ...typography.h2 },
+  modalSubtitle: { ...typography.body },
+  noteInput: {
+    minHeight: 44,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm,
+    fontSize: 14,
+  },
+  outcomeButtons: { gap: spacing.xs, marginTop: spacing.xs },
 });

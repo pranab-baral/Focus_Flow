@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import {
+  pullModuleFromCloud,
+  scheduleModuleCloudSync,
+} from '../../../services/cloudSync';
+import {
   readStorageValue,
   writeStorageValue,
 } from '../../../services/storage';
@@ -87,6 +91,27 @@ export function useProfile(uid: string, email: string) {
 
       setProfile(normalized);
       setNameDraft(normalized.name);
+
+      const cloud = await pullModuleFromCloud<ProfileData>(uid, 'profile');
+      if (!isMounted) return;
+      if (cloud?.data) {
+        const cloudNorm = normalizeProfileData(cloud.data, defaultName);
+        const merged: ProfileData = {
+          name:
+            normalized.name !== defaultName
+              ? normalized.name
+              : cloudNorm.name,
+          completedSessions: Math.max(
+            normalized.completedSessions,
+            cloudNorm.completedSessions,
+          ),
+        };
+        setProfile(merged);
+        setNameDraft(merged.name);
+        void writeStorageValue(storageKey, merged);
+      } else if (normalized.name !== defaultName || normalized.completedSessions > 0) {
+        scheduleModuleCloudSync(uid, 'profile', normalized);
+      }
     };
 
     loadProfile()
@@ -110,14 +135,15 @@ export function useProfile(uid: string, email: string) {
     return () => {
       isMounted = false;
     };
-  }, [defaultName, storageKey]);
+  }, [defaultName, storageKey, uid]);
 
   // Save profile data whenever it changes
   useEffect(() => {
     if (profileReady) {
       void writeStorageValue(storageKey, profile);
+      scheduleModuleCloudSync(uid, 'profile', profile);
     }
-  }, [profile, profileReady, storageKey]);
+  }, [profile, profileReady, storageKey, uid]);
 
   // Save the edited display name
   const saveName = useCallback(() => {

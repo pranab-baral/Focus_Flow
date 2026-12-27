@@ -1,74 +1,62 @@
-import {
-  Pressable,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Logo } from '../src/components/Logo';
-import { colors } from '../src/theme/colors';
 
-export default function Onboarding({
-  onContinue,
-}: {
-  onContinue: () => void;
-}) {
+import { Logo } from '../components/Logo';
+import { useApp } from '../context/AppContext';
+import { useTheme } from '../theme/ThemeContext';
+import { radius, spacing, typography } from '../theme/tokens';
+
+export default function OnboardingRoute() {
+  const { completeOnboarding } = useApp();
+  const { colors } = useTheme();
+
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar style="dark" />
-
         <View style={styles.content}>
           <View style={styles.brand}>
             <Logo size={34} />
-            <Text style={styles.brandName}>FocusFlow</Text>
+            <Text style={[styles.brandName, { color: colors.textPrimary }]}>
+              FocusFlow
+            </Text>
           </View>
 
           <View style={styles.intro}>
-            <View style={styles.iconCircle}>
-              <Ionicons
-                name="leaf-outline"
-                size={25}
-                color={colors.primary}
-              />
+            <View style={[styles.iconCircle, { backgroundColor: colors.primaryLight }]}>
+              <Ionicons name="leaf-outline" size={25} color={colors.primary} />
             </View>
 
-            <Text style={styles.eyebrow}>A CALMER WAY TO WORK</Text>
+            <Text style={[styles.eyebrow, { color: colors.primary }]}>
+              A CALMER WAY TO WORK
+            </Text>
 
-            <Text style={styles.title}>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>
               Make space for focus.
             </Text>
 
-            <Text style={styles.description}>
-              Find your rhythm with soundscapes designed to help
-              you settle in and stay present.
+            <Text style={[styles.description, { color: colors.textSecondary }]}>
+              Plan your priorities, launch deep-work sessions, and listen to calming
+              soundscapes in one unified flow.
             </Text>
           </View>
 
           <View style={styles.footer}>
-            <View
-              style={styles.pageIndicator}
-              accessibilityLabel="Page 1 of 1"
-            >
-              <View style={styles.activeDot} />
+            <View style={styles.pageIndicator} accessibilityLabel="Page 1 of 1">
+              <View style={[styles.activeDot, { backgroundColor: colors.primary }]} />
             </View>
 
             <Pressable
               style={({ pressed }) => [
                 styles.button,
+                { backgroundColor: colors.primary },
                 pressed && styles.buttonPressed,
               ]}
-              onPress={onContinue}
+              onPress={completeOnboarding}
               accessibilityRole="button"
             >
               <Text style={styles.buttonText}>Get started</Text>
-              <Ionicons
-                name="arrow-forward"
-                size={19}
-                color={colors.surface}
-              />
+              <Ionicons name="arrow-forward" size={19} color="#FFFFFF" />
             </Pressable>
           </View>
         </View>
@@ -80,7 +68,6 @@ export default function Onboarding({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   safeArea: {
     flex: 1,
@@ -88,9 +75,9 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     justifyContent: 'space-between',
-    paddingHorizontal: 28,
-    paddingTop: 18,
-    paddingBottom: 24,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
   },
   brand: {
     flexDirection: 'row',
@@ -98,9 +85,7 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   brandName: {
-    color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.h2,
   },
   intro: {
     marginTop: 'auto',
@@ -109,20 +94,15 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 52,
     height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.primaryLight,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 29,
+    marginBottom: 28,
   },
   eyebrow: {
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.5,
+    ...typography.eyebrow,
   },
   title: {
-    color: colors.textPrimary,
     fontSize: 38,
     lineHeight: 45,
     fontWeight: '700',
@@ -130,14 +110,13 @@ const styles = StyleSheet.create({
     maxWidth: 330,
   },
   description: {
-    color: colors.textSecondary,
     fontSize: 16,
     lineHeight: 24,
     marginTop: 14,
     maxWidth: 330,
   },
   footer: {
-    gap: 24,
+    gap: spacing.xl,
   },
   pageIndicator: {
     flexDirection: 'row',
@@ -147,12 +126,10 @@ const styles = StyleSheet.create({
     width: 22,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.primary,
   },
   button: {
     minHeight: 56,
-    borderRadius: 10,
-    backgroundColor: colors.primary,
+    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -162,7 +139,7 @@ const styles = StyleSheet.create({
     opacity: 0.86,
   },
   buttonText: {
-    color: colors.surface,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
